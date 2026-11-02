@@ -1,0 +1,103 @@
+/**
+ * 题型渲染器共享样式（胶囊选项、语气色、默认标、输入容器）。
+ * 颜色/圆角一律来自 src/styles/tokens.css 的 CSS 变量，禁止硬编码。
+ */
+
+.q-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-1);
+  background: var(--surface-1);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.35;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.q-option:hover {
+  border-color: var(--brand-hover);
+  color: var(--text-1);
+}
+
+.q-option:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* tone 语气色（只带语义不带分数）：good=success / neutral=正文 / warn=warning */
+.q-option--good {
+  color: var(--success);
+}
+
+.q-option--neutral {
+  color: var(--text-2);
+}
+
+.q-option--warn {
+  color: var(--warning);
+}
+
+.q-option--good:hover,
+.q-option--warn:hover {
+  border-color: currentColor;
+}
+
+.q-option.is-selected {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-weight: 600;
+}
+
+/* 默认值视觉：虚线描边（配合"默认"小标） */
+.q-option.is-selected.is-default {
+  border-style: dashed;
+}
+
+.q-default-tag {
+  font-size: 10px;
+  font-weight: 400;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--text-3);
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+/* number/text 输入容器 */
+.q-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  padding: 2px 10px;
+}
+
+.q-input-wrap:focus-within {
+  border-color: var(--brand);
+}
+
+.q-unit {
+  color: var(--text-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* unsupported 弱化行 */
+.q-unsupported {
+  padding: 8px 12px;
+  border: 1px dashed var(--border-1);
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  font-size: 13px;
+}

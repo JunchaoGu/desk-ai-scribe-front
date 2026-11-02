@@ -1,0 +1,71 @@
+@import './tokens.css';
+@import 'tailwindcss';
+
+/**
+ * 将设计令牌映射为 Tailwind 工具类（如 bg-bg、text-text-1、border-border-1）。
+ * inline 模式：工具类直接引用 tokens.css 中的 CSS 变量，主题切换时自动生效。
+ */
+@theme inline {
+  --color-bg: var(--bg-base);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-text-1: var(--text-1);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-border-1: var(--border-1);
+  --color-border-2: var(--border-2);
+  --color-brand: var(--brand);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-base);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-base);
+    color: var(--text-1);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* 可见焦点样式（可访问性）：键盘可聚焦元素统一品牌色描边 */
+  :where(a, button, [tabindex], [role='radio'], [role='checkbox'], input, textarea, select):focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* 全局统一骨架屏脉冲（各组件不再各自定义 @keyframes） */
+  .skeleton-pulse {
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-pulse,
+  .wall-cell--skeleton {
+    animation: none;
+  }
+}

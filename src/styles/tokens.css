@@ -1,0 +1,97 @@
+/**
+ * 设计令牌（CSS 侧）
+ *
+ * 组件样式一律引用本文件的 CSS 变量（颜色/圆角/字体/语义间距），禁止硬编码。
+ * 与 src/styles/tokens.ts 保持同步：tokens.ts 供 Naive UI themeOverrides、
+ * ECharts 等 JS 场景使用，修改任何一边时务必同步另一边。
+ *
+ * 深色为默认主题（:root），浅色通过 <html data-theme="light"> 覆盖。
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* 背景与表面 */
+  --bg-base: #0f1216;
+  --surface-1: #161a21;
+  --surface-2: #1d222c;
+  --surface-3: #262c38;
+
+  /* 文字 */
+  --text-1: #e6e9f0;
+  --text-2: #a6adbd;
+  --text-3: #68707f;
+
+  /* 边框 */
+  --border-1: #2a3140;
+  --border-2: #3a4354;
+
+  /* 品牌与状态色 */
+  --brand: #5b8cff;
+  --brand-hover: #7ba3ff;
+  --brand-pressed: #4476e8;
+  --success: #3fce7a;
+  --warning: #f5b84d;
+  --error: #f0606a;
+  --info: #58a6ff;
+
+  /* 圆角 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  /* 字体 */
+  --font-sans:
+    -apple-system, 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  /* 语义间距 */
+  --space-page: 24px;
+  --space-section: 20px;
+  --space-card: 16px;
+  --space-gap: 12px;
+  --space-gap-sm: 8px;
+
+  /* 打卡墙（GitHub 风格热力）：empty=未记录，levels 为得分 0-100 的 5 档（低→高） */
+  --wall-empty: #171c25;
+  --wall-0: #232a36;
+  --wall-1: #0e4d33;
+  --wall-2: #1f7a3d;
+  --wall-3: #2ea043;
+  --wall-4: #39d353;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-base: #f5f6f8;
+  --surface-1: #ffffff;
+  --surface-2: #eceef2;
+  --surface-3: #e3e6ec;
+
+  --text-1: #1c2128;
+  --text-2: #4d5665;
+  --text-3: #8b93a1;
+
+  --border-1: #dde1e8;
+  --border-2: #cdd3dc;
+
+  --brand: #3b6fe0;
+  --brand-hover: #5a86e8;
+  --brand-pressed: #2f5cc4;
+  --success: #1f9d55;
+  --warning: #c98a12;
+  --error: #d64045;
+  --info: #2f7fd1;
+
+  --wall-empty: #e8eaee;
+  /* 浅色下 wall-0 与 wall-empty 需明显区分（低分格带浅绿，未记录为中性灰） */
+  --wall-0: #c9e8d2;
+  --wall-1: #9be9a8;
+  --wall-2: #40c463;
+  --wall-3: #30a14e;
+  --wall-4: #216e39;
+}
