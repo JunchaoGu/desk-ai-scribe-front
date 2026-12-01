@@ -210,6 +210,18 @@ export type GoalProgress = {
   prevCurrent?: number
 }
 
+/* ==================== 今日规划（便签） ==================== */
+
+/** 一天一张便签；同一天重复保存 = 覆盖（幂等） */
+export type DailyPlan = {
+  /** 归属日期 'YYYY-MM-DD' */
+  date: string
+  /** 便签自由内容（随手记） */
+  note: string
+  /** 最后保存时间（由服务端写入） */
+  updatedAt: string
+}
+
 /* ==================== 对话 ==================== */
 
 export type ChatMessage = {
@@ -317,6 +329,12 @@ export interface LifelogApi {
   getGoals(period: Goal['period']): Promise<{ goal: Goal; progress: GoalProgress }[]>
   saveGoal(goal: Goal): Promise<Goal>
   deleteGoal(id: string): Promise<void>
+  /** 某天的便签；尚未写过返回 null */
+  getPlan(date: string): Promise<DailyPlan | null>
+  /** 保存/覆盖某天的便签（幂等），updatedAt 由服务端写入 */
+  savePlan(plan: DailyPlan): Promise<DailyPlan>
+  /** 全部已保存便签，按日期倒序（含今天，页面自行区分） */
+  getPlanHistory(): Promise<DailyPlan[]>
   getReportStats(range: ReportRange): Promise<ReportStats>
   /** 事件流：先 assistant 起始消息 → 增量 delta → tool 消息 → 继续 delta → 同 id 的完整 assistant 消息 */
   streamChat(

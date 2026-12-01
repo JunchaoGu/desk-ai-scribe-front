@@ -2,24 +2,24 @@
 /**
  * 打卡墙（GitHub 贡献墙风格，CSS Grid 自绘，禁止 ECharts）。
  *
- * - 周 = 列：周一起始；范围 year / 12w / 30d；
- * - 标记：历史最长连续描边、里程碑、中断点（utils/wallMarkers）；
- * - 趋势线：可见窗口每日总分 SVG sparkline；
+ * - 周 = 列：周一起始；固定展示全年；
+ * - 标记：里程碑、中断点（utils/wallMarkers）；
  * - 气泡：日期 + 总分 + 睡眠/运动/学习维度分；
  * - 点亮动画：监听 checkin store 保存成功事件。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { Flag, Star, TriangleAlert } from 'lucide-vue-next'
-import { NButton, NButtonGroup, NSelect } from 'naive-ui'
+import { NButton, NSelect } from 'naive-ui'
 import type { DailyLog, DailyScore } from '@/api'
 import { DATE_FORMAT, addDays, getWeekStart, getWeekday, todayStr } from '@/lib/date'
 import { useCheckinStore } from '@/stores/checkin'
 import { useHabitsStore } from '@/stores/habits'
 import { useWallStore } from '@/stores/wall'
-import { getWallLevel } from '@/utils/wallScale'
+import { getRecordLevel, getWallLevel } from '@/utils/wallScale'
 import type { WallLevel } from '@/utils/wallScale'
-import { computeWallMarkers, inBestStreak } from '@/utils/wallMarkers'
+import { isMakeupAllowed } from '@/lib/checkinWindow'
+import { computeWallMarkers } from '@/utils/wallMarkers'
 import type { WallMarkers } from '@/utils/wallMarkers'
 
 const props = withDefaults(defineProps<{ year?: number }>(), { year: 2026 })
@@ -29,7 +29,7 @@ const wallStore = useWallStore()
 const habitsStore = useHabitsStore()
 const checkinStore = useCheckinStore()
 
-const MAKEUP_DAYS = 3
+const TOTAL_COLS = 53
 const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const
 const CORE_HABITS = [
   { id: 'sleep', label: '睡眠' },
@@ -37,10 +37,7 @@ const CORE_HABITS = [
   { id: 'study', label: '学习' },
 ] as const
 
-type WallRange = 'year' | '12w' | '30d'
-
 const today = todayStr()
-const range = ref<WallRange>('year')
 const dimension = ref<string>('total')
 
 interface WallCell {
@@ -54,25 +51,27 @@ interface WallCell {
   log: DailyLog | null
   level: WallLevel
   display: number | null
+  /** 评分未接入时的展示兜底：当天非空答案数量 */
+  answeredCount: number
   interactive: boolean
   selectable: boolean
-  inBest: boolean
   isMilestone: boolean
   isBreak: boolean
 }
 
-function totalCols(): number {
-  if (range.value === '30d') return 5
-  if (range.value === '12w') return 12
-  return 53
-}
-
 function gridStart(): string {
-  if (range.value === 'year') return getWeekStart(`${props.year}-01-01`)
-  return getWeekStart(addDays(today, -7 * (totalCols() - 1)))
+  return getWeekStart(`${props.year}-01-01`)
 }
 
 const hasLoaded = ref(false)
+
+/** 后端评分尚未接入时 scores 为空，墙面按「记录项数」着色。 */
+const hasScores = computed(() => wallStore.scores.length > 0)
+
+function answeredCountOf(log: DailyLog | null): number {
+  if (!log) return 0
+  return Object.values(log.answers).filter((answer) => answer.value !== null).length
+}
 
 async function loadData(): Promise<void> {
   await Promise.all([wallStore.load(props.year), habitsStore.load()])
@@ -85,7 +84,11 @@ onMounted(() => {
 
 const noData = computed(
   () =>
-    hasLoaded.value && !wallStore.isLoading && !wallStore.error && wallStore.scores.length === 0,
+    hasLoaded.value &&
+    !wallStore.isLoading &&
+    !wallStore.error &&
+    wallStore.logs.length === 0 &&
+    wallStore.scores.length === 0,
 )
 const showError = computed(() => !hasLoaded.value && wallStore.error !== null)
 
@@ -111,22 +114,25 @@ const dimensionOptions = computed(() => [
 
 const cells = computed<WallCell[]>(() => {
   const start = gridStart()
+  const scored = hasScores.value
   const scores = new Map(wallStore.scores.map((s) => [s.date, s]))
   const logs = new Map(wallStore.logs.map((l) => [l.date, l]))
-  const makeupFrom = addDays(today, -MAKEUP_DAYS)
-  const best = markers.value.bestStreak
   const list: WallCell[] = []
-  for (let col = 0; col < totalCols(); col++) {
+  for (let col = 0; col < TOTAL_COLS; col++) {
     for (let row = 0; row < 7; row++) {
       const date = addDays(start, col * 7 + row)
       const inYear = date >= `${props.year}-01-01` && date <= `${props.year}-12-31`
       const score = scores.get(date) ?? null
       const log = logs.get(date) ?? null
       const isFuture = date > today
-      const display =
-        dimension.value === 'total'
+      const answeredCount = log && !log.isVacation ? answeredCountOf(log) : 0
+      const display = scored
+        ? dimension.value === 'total'
           ? (score?.total ?? null)
           : (score?.byHabit[dimension.value] ?? null)
+        : answeredCount > 0
+          ? answeredCount
+          : null
       list.push({
         date,
         col,
@@ -136,12 +142,12 @@ const cells = computed<WallCell[]>(() => {
         isToday: date === today,
         score,
         log,
-        level: getWallLevel(display),
+        // 无评分时退化为「记录项数」分档，不伪造官方分数。
+        level: scored ? getWallLevel(display) : getRecordLevel(answeredCount),
         display,
+        answeredCount,
         interactive: inYear && !isFuture,
-        selectable:
-          inYear && !isFuture && (log !== null || (date >= makeupFrom && date <= today)),
-        inBest: inYear && !isFuture && inBestStreak(date, best),
+        selectable: inYear && !isFuture && (log !== null || isMakeupAllowed(date, today)),
         isMilestone: milestoneSet.value.has(date),
         isBreak: breakSet.value.has(date),
       })
@@ -150,72 +156,20 @@ const cells = computed<WallCell[]>(() => {
   return list
 })
 
-const skeletonCount = computed(() => totalCols() * 7)
+const skeletonCount = TOTAL_COLS * 7
 
 const monthLabels = computed(() => {
   const start = gridStart()
-  const end = addDays(start, totalCols() * 7 - 1)
-  const startDay = dayjs(start)
-  const endDay = dayjs(end)
+  const endDay = dayjs(`${props.year}-12-31`)
   const labels: { text: string; col: number }[] = []
-  let m = startDay.startOf('month')
+  let m = dayjs(`${props.year}-01-01`).startOf('month')
   while (m.isBefore(endDay, 'month') || m.isSame(endDay, 'month')) {
     const firstOfMonth = m.format(DATE_FORMAT)
-    if (firstOfMonth >= start) {
-      const col = Math.floor(dayjs(firstOfMonth).diff(dayjs(start), 'day') / 7)
-      labels.push({ text: m.format('M月'), col })
-    } else if (labels.length === 0) {
-      labels.push({ text: m.format('M月'), col: 0 })
-    }
+    const col = Math.floor(dayjs(firstOfMonth).diff(dayjs(start), 'day') / 7)
+    labels.push({ text: m.format('M月'), col })
     m = m.add(1, 'month')
   }
   return labels
-})
-
-/** 可见窗口每日总分序列，供趋势线使用（含 null 断点） */
-const trendSeries = computed(() => {
-  const start = gridStart()
-  const end = addDays(start, totalCols() * 7 - 1)
-  const scores = new Map(wallStore.scores.map((s) => [s.date, s.total]))
-  const points: { date: string; score: number | null }[] = []
-  for (let d = start; d <= end; d = addDays(d, 1)) {
-    if (d > today) break
-    if (d < `${props.year}-01-01` || d > `${props.year}-12-31`) {
-      points.push({ date: d, score: null })
-      continue
-    }
-    points.push({ date: d, score: scores.get(d) ?? null })
-  }
-  return points
-})
-
-const trendPath = computed(() => {
-  const series = trendSeries.value
-  const values = series.map((p) => p.score).filter((v): v is number => v !== null)
-  if (values.length < 2) return ''
-  const w = 100
-  const h = 28
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = Math.max(1, max - min)
-  const n = series.length
-  let d = ''
-  let drawing = false
-  series.forEach((p, i) => {
-    const x = n <= 1 ? 0 : (i / (n - 1)) * w
-    if (p.score === null) {
-      drawing = false
-      return
-    }
-    const y = h - ((p.score - min) / span) * (h - 2) - 1
-    if (!drawing) {
-      d += `M ${x.toFixed(2)} ${y.toFixed(2)} `
-      drawing = true
-    } else {
-      d += `L ${x.toFixed(2)} ${y.toFixed(2)} `
-    }
-  })
-  return d.trim()
 })
 
 const cellEls = new Map<string, HTMLElement>()
@@ -244,13 +198,15 @@ function cellClasses(cell: WallCell): Record<string, boolean> {
     'wall-cell--future': cell.isFuture,
     'wall-cell--placeholder': !cell.inYear,
     'wall-cell--selectable': cell.selectable,
-    'wall-cell--best': cell.inBest,
     'wall-cell--break': cell.isBreak,
   }
 }
 
 function scoreTextOf(cell: WallCell): string {
   if (cell.log?.isVacation) return '休假'
+  if (!hasScores.value) {
+    return cell.answeredCount > 0 ? `已记录 ${cell.answeredCount} 项` : '未记录'
+  }
   if (cell.display === null) return '未记录'
   if (dimension.value === 'total') return `总分 ${cell.display}`
   const habit = habitsStore.items.find((h) => h.id === dimension.value)
@@ -258,7 +214,7 @@ function scoreTextOf(cell: WallCell): string {
 }
 
 function habitLinesOf(cell: WallCell): string[] {
-  if (!cell.score) return []
+  if (!hasScores.value || !cell.score) return []
   return CORE_HABITS.map(({ id, label }) => {
     const v = cell.score!.byHabit[id]
     return `${label} ${v === null || v === undefined ? '—' : v}`
@@ -268,7 +224,8 @@ function habitLinesOf(cell: WallCell): string[] {
 function ariaLabelOf(cell: WallCell): string {
   if (!cell.inYear) return ''
   if (cell.isFuture) return `${cell.date} 未来`
-  return `${cell.date} ${WEEKDAY_NAMES[getWeekday(cell.date) - 1]} ${scoreTextOf(cell)}`
+  const makeupHint = cell.selectable && !cell.log && cell.date < today ? '，可补卡' : ''
+  return `${cell.date} ${WEEKDAY_NAMES[getWeekday(cell.date) - 1]} ${scoreTextOf(cell)}${makeupHint}`
 }
 
 function onClick(cell: WallCell): void {
@@ -280,7 +237,7 @@ function onClick(cell: WallCell): void {
 function moveFocus(from: WallCell, dCol: number, dRow: number): void {
   let col = from.col + dCol
   let row = from.row + dRow
-  while (col >= 0 && col < totalCols() && row >= 0 && row <= 6) {
+  while (col >= 0 && col < TOTAL_COLS && row >= 0 && row <= 6) {
     const target = cellByPos.value.get(`${col}-${row}`)
     if (target?.interactive) {
       cellEls.get(target.date)?.focus()
@@ -332,6 +289,7 @@ const tooltip = ref<TooltipState>({
 })
 
 function deductionTextOf(cell: WallCell): string | null {
+  if (!hasScores.value) return null
   const deductions = cell.score?.deductions ?? []
   if (deductions.length === 0) return null
   const top = deductions.reduce((a, b) => (b.points > a.points ? b : a))
@@ -344,7 +302,6 @@ function badgeOf(cell: WallCell): string | null {
     return m ? `里程碑：第 ${m.count} 天` : '里程碑'
   }
   if (cell.isBreak) return '此处曾中断连续'
-  if (cell.inBest) return '历史最长连续区间'
   return null
 }
 
@@ -362,7 +319,13 @@ function showTooltip(cell: WallCell): void {
     scoreText: scoreTextOf(cell),
     habitLines: habitLinesOf(cell),
     deductionText: deductionTextOf(cell),
-    hint: cell.selectable ? (cell.isToday ? '点击或回车进入编辑' : '点击或回车查看') : null,
+    hint: cell.isToday
+      ? '点击或回车进入编辑'
+      : cell.log
+        ? '点击或回车查看'
+        : cell.selectable
+          ? '点击或回车补卡'
+          : null,
     badge: badgeOf(cell),
   }
 }
@@ -371,7 +334,7 @@ function hideTooltip(): void {
   tooltip.value.visible = false
 }
 
-watch([range, dimension], hideTooltip)
+watch(dimension, hideTooltip)
 
 watch(
   () => checkinStore.lastSaved,
@@ -395,47 +358,20 @@ watch(
 </script>
 
 <template>
-  <section
-    class="wall-root rounded-lg bg-surface-1 p-4"
-    :class="{
-      'is-zoom-12w': range === '12w',
-      'is-zoom-30d': range === '30d',
-    }"
-  >
+  <section class="wall-root rounded-lg bg-surface-1 p-4">
     <header class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="text-sm text-text-2">
-        {{ year }} 年打卡墙
-        <span v-if="markers.bestStreak" class="text-text-3">
-          · 最长连续 {{ markers.bestStreak.length }} 天
-        </span>
-      </div>
+      <div class="text-sm text-text-2">{{ year }} 年打卡墙</div>
       <div class="flex items-center gap-2">
-        <n-button-group size="small">
-          <n-button :type="range === 'year' ? 'primary' : 'default'" @click="range = 'year'">
-            全年
-          </n-button>
-          <n-button :type="range === '12w' ? 'primary' : 'default'" @click="range = '12w'">
-            近12周
-          </n-button>
-          <n-button :type="range === '30d' ? 'primary' : 'default'" @click="range = '30d'">
-            近30天
-          </n-button>
-        </n-button-group>
         <n-select
+          v-if="hasScores"
           v-model:value="dimension"
           :options="dimensionOptions"
           size="small"
           :style="{ width: '128px' }"
         />
+        <span v-else class="text-xs text-text-3">评分未接入 · 按记录项数着色</span>
       </div>
     </header>
-
-    <div v-if="trendPath" class="wall-trend" aria-hidden="true">
-      <svg viewBox="0 0 100 28" preserveAspectRatio="none" class="wall-trend-svg">
-        <path :d="trendPath" class="wall-trend-line" />
-      </svg>
-      <span class="wall-trend-label">每日得分走势</span>
-    </div>
 
     <div class="wall-scroll" @scroll.passive="hideTooltip">
       <div class="wall-inner">
@@ -510,14 +446,13 @@ watch(
       <span class="legend-sample" :style="{ background: 'var(--wall-empty)' }" />
       <span>未记录</span>
       <span class="legend-spacer" />
-      <span>少</span>
+      <span>{{ hasScores ? '少' : '记录少' }}</span>
       <span class="legend-sample" :style="{ background: 'var(--wall-1)' }" />
       <span class="legend-sample" :style="{ background: 'var(--wall-2)' }" />
       <span class="legend-sample" :style="{ background: 'var(--wall-3)' }" />
       <span class="legend-sample" :style="{ background: 'var(--wall-4)' }" />
-      <span>多</span>
+      <span>{{ hasScores ? '多' : '记录多' }}</span>
       <span class="legend-spacer" />
-      <span class="legend-sample legend-sample--best" /><span>最长连续</span>
       <span class="legend-sample legend-sample--milestone">
         <Flag :size="9" fill="currentColor" stroke-width="0" />
       </span>
@@ -558,42 +493,6 @@ watch(
   --cell-size: 14px;
   --cell-gap: 3px;
   --cell-radius: 2px;
-}
-.wall-root.is-zoom-12w {
-  --cell-size: 18px;
-}
-.wall-root.is-zoom-30d {
-  --cell-size: 22px;
-}
-
-.wall-trend {
-  position: relative;
-  height: 32px;
-  margin-bottom: 8px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--brand) 6%, transparent);
-  overflow: hidden;
-}
-.wall-trend-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.wall-trend-line {
-  fill: none;
-  stroke: color-mix(in srgb, var(--brand) 55%, transparent);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.wall-trend-label {
-  position: absolute;
-  right: 8px;
-  top: 4px;
-  font-size: 10px;
-  color: var(--text-3);
-  pointer-events: none;
 }
 
 .wall-scroll {
@@ -683,14 +582,6 @@ watch(
 }
 .wall-cell--today {
   box-shadow: 0 0 0 2px var(--brand);
-}
-.wall-cell--best {
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warning) 85%, white);
-}
-.wall-cell--best.wall-cell--today {
-  box-shadow:
-    0 0 0 2px var(--brand),
-    0 0 0 3.5px color-mix(in srgb, var(--warning) 85%, white);
 }
 .wall-cell--break {
   outline: 1px dashed var(--error);
@@ -783,10 +674,6 @@ watch(
   border-radius: var(--cell-radius);
   background: var(--wall-empty);
   color: var(--warning);
-}
-.legend-sample--best {
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warning) 85%, white);
-  background: var(--wall-3);
 }
 .legend-sample--milestone {
   color: var(--brand-hover);

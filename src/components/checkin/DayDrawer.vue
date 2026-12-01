@@ -8,7 +8,7 @@
  *   快照中已不在当前表单的题目照常显示；未回答「未记录」、default 答案「默认」、
  *   无 habitId「仅记录」；
  * - 复盘文本原样展示（保留换行，不渲染 HTML）；系统反馈有则展示；
- * - 操作：休假开关（调用 api.setVacation）、最近 3 天内提供「编辑 / 补卡」
+ * - 操作：休假开关（调用 api.setVacation）、最近 7 天内提供「编辑 / 补卡」
  *   （复用 CheckinPanel 传入 date，保存行为与首页一致）；未记录日期提供补卡入口；
  * - Esc 关闭、加载/错误/内容三态齐全。
  */
@@ -20,7 +20,8 @@ import { api } from '@/api'
 import type { Answer, CheckinForm, DailyLog, DailyScore, Question } from '@/api'
 import { useCheckinStore } from '@/stores/checkin'
 import { useHabitsStore } from '@/stores/habits'
-import { addDays, getWeekday, todayStr } from '@/lib/date'
+import { getWeekday, todayStr } from '@/lib/date'
+import { isMakeupAllowed } from '@/lib/checkinWindow'
 import { toErrorMessage } from '@/lib/error'
 import { resolveIcon } from '@/lib/lucideMap'
 import ErrorBlock from '@/components/common/ErrorBlock.vue'
@@ -55,10 +56,9 @@ const editing = ref(false)
 const vacationBusy = ref(false)
 
 const open = computed(() => props.date !== null)
-/** 补卡窗口：今天与最近 3 天 */
-const canEdit = computed(
-  () => props.date !== null && props.date >= addDays(todayStr(), -3) && props.date <= todayStr(),
-)
+/** 补卡窗口：含今天在内的最近 7 天 */
+const canEdit = computed(() => props.date !== null && isMakeupAllowed(props.date))
+const isToday = computed(() => props.date === todayStr())
 
 /* ---------- 数据加载 ---------- */
 
@@ -235,9 +235,9 @@ onUnmounted(() => {
 
         <!-- 未记录空状态 -->
         <div v-if="!data.log" class="dd-empty">
-          <p class="text-sm text-text-2">这一天没有记录</p>
+          <p class="text-sm text-text-2">{{ isToday ? '今天还没有记录' : '这一天没有记录' }}</p>
           <NButton v-if="canEdit" type="primary" size="small" @click="startEdit">
-            补卡
+            {{ isToday ? '去打卡' : '补卡' }}
           </NButton>
         </div>
 
@@ -270,6 +270,7 @@ onUnmounted(() => {
                 </div>
               </div>
             </div>
+            <p v-if="!data.score" class="text-xs text-text-3">评分尚未接入，当前仅展示打卡记录。</p>
             <ul v-if="deductions.length > 0" class="dd-deductions">
               <li v-for="d in deductions" :key="`${d.habitId}-${d.reason}`" class="text-xs text-text-2">
                 <span class="text-warning tabular-nums">{{ d.habitName }} -{{ d.points }}</span>
@@ -338,7 +339,7 @@ onUnmounted(() => {
           </div>
           <NButton v-if="canEdit" type="primary" size="small" @click="startEdit">
             <template #icon><PencilLine :size="14" /></template>
-            {{ data?.log ? '编辑' : '补卡' }}
+            {{ data?.log ? '编辑' : isToday ? '去打卡' : '补卡' }}
           </NButton>
         </div>
       </template>

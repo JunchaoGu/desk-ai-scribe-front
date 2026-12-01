@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 总览页：成果看板 → 打卡墙 → 洞察预览 → 小结钩子 → 今日打卡。
+ * 总览页：成果看板 → 打卡墙 → 小结钩子 → 今日打卡。
  * 日记忆卡抽屉通过路由 query（?day=YYYY-MM-DD）同步状态。
  */
 import { computed } from 'vue'
@@ -11,7 +11,6 @@ import ContributionWall from '@/components/wall/ContributionWall.vue'
 import AchievementBoard from '@/components/checkin/AchievementBoard.vue'
 import CheckinPanel from '@/components/checkin/CheckinPanel.vue'
 import DayDrawer from '@/components/checkin/DayDrawer.vue'
-import InsightPreview from '@/components/insights/InsightPreview.vue'
 import { useWallStore } from '@/stores/wall'
 import { DATE_FORMAT } from '@/lib/date'
 
@@ -54,7 +53,6 @@ function onDayChanged(): void {
 
     <AchievementBoard />
     <ContributionWall :year="2026" @select="onWallSelect" />
-    <InsightPreview />
 
     <p class="checkin-hook">
       <Sparkles :size="14" aria-hidden="true" />

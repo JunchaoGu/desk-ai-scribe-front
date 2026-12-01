@@ -20,3 +20,15 @@ export function getWallLevel(
   if (score < thresholds[2]!) return 3
   return 4
 }
+
+/**
+ * 评分尚未接入时的展示兜底：按当天「记录项数」分档。
+ * 这不是官方分数，只用于让打卡墙在只有原始记录时仍有深浅层次。
+ */
+export function getRecordLevel(answeredCount: number): WallLevel {
+  if (answeredCount <= 0) return 0
+  if (answeredCount === 1) return 1
+  if (answeredCount === 2) return 2
+  if (answeredCount === 3) return 3
+  return 4
+}

@@ -77,7 +77,10 @@ function openDay(): void {
               <span class="text-text-3">：{{ d.reason }}</span>
             </li>
           </ul>
-          <p v-if="deductions.length === 0" class="text-xs text-text-3">今天没有扣分项</p>
+          <p v-if="result.score.total === null" class="text-xs text-text-3">
+            评分尚未接入，已保存本次记录
+          </p>
+          <p v-else-if="deductions.length === 0" class="text-xs text-text-3">今天没有扣分项</p>
         </div>
       </div>
 

@@ -4,7 +4,7 @@
  * - 所有方法带 150-400ms 随机延迟（测试可用 configureMockDelay 关闭）；
  * - saveCheckin 真正更新内存数据：同一天重复提交 = 覆盖（幂等），saveCount +1，
  *   并额外约 300ms 后附带一句 feedback；
- * - 补卡限最近 3 天，超出返回 readonly（getCheckinForm）/ 报错（saveCheckin）；
+ * - 补卡限最近 7 天（含今天），超出返回 readonly（getCheckinForm）/ 报错（saveCheckin）；
  * - streamChat：按字符间隔吐出回复，包含一次 tool 消息与 memoryRefs；
  *   用户消息同时含"题"与（加/增加/删/去掉/改）时，返回带 proposal 的助手消息；
  * - applyFormChange：版本 +1、updatedBy='coach'；revertFormChange：回到上一个版本内容；
@@ -12,6 +12,7 @@
  * - 开发开关（localStorage）：
  *   mock_file_locked='1' → getDataStatus 返回 file_locked
  *   mock_save_fail='1'    → saveCheckin 约 50% 概率模拟随机失败
+ * - 今日规划便签由用户亲手填写，mock 模式下也持久化到 localStorage（见 ./plans.ts）。
  */
 import dayjs from 'dayjs'
 import { ApiError } from '../errors'
@@ -22,6 +23,7 @@ import type {
   CheckinForm,
   CheckinSubmission,
   DailyLog,
+  DailyPlan,
   DailyScore,
   FormChangeProposal,
   FormVersionInfo,
@@ -35,6 +37,7 @@ import type {
   TodaySummary,
 } from '../types'
 import { addDays, todayStr } from '@/lib/date'
+import { isMakeupAllowed, MAKEUP_WINDOW_DAYS } from '@/lib/checkinWindow'
 import {
   MOCK_YEAR,
   createMockDataset,
@@ -54,9 +57,9 @@ import {
   cloneForm,
   createFormSnapshots,
 } from './forms'
+import * as planStore from './plans'
 
 const SEED = 20261101
-const MAKEUP_WINDOW_DAYS = 3
 
 /* ---------- 模块级内存状态：同一页面会话内修改会保留；刷新后按种子重建 ---------- */
 
@@ -243,11 +246,7 @@ export class MockLifelogApi implements LifelogApi {
     // 有记录 → 当时的表单快照；无记录 → 当前表单
     const snapshot = log ? (formSnapshots.get(log.formVersion) ?? currentForm) : currentForm
     const mode: 'today' | 'makeup' | 'readonly' =
-      date === today
-        ? 'today'
-        : date >= addDays(today, -MAKEUP_WINDOW_DAYS)
-          ? 'makeup'
-          : 'readonly'
+      date === today ? 'today' : isMakeupAllowed(date, today) ? 'makeup' : 'readonly'
     return { form: checkedForm(cloneForm(snapshot)), log: log ? cloneLog(log) : null, mode }
   }
 
@@ -256,8 +255,8 @@ export class MockLifelogApi implements LifelogApi {
     maybeSaveFail()
     const today = todayStr()
     if (date > today) throw new ApiError('不能提前为未来日期打卡')
-    if (date < addDays(today, -MAKEUP_WINDOW_DAYS)) {
-      throw new ApiError(`补卡仅限最近 ${MAKEUP_WINDOW_DAYS} 天，${date} 超出范围`)
+    if (!isMakeupAllowed(date, today)) {
+      throw new ApiError(`补卡仅限最近 ${MAKEUP_WINDOW_DAYS} 天（含今天），${date} 超出范围`)
     }
 
     const form = currentForm
@@ -386,6 +385,21 @@ export class MockLifelogApi implements LifelogApi {
   async deleteGoal(id: string): Promise<void> {
     await networkDelay()
     goals = goals.filter((g) => g.id !== id)
+  }
+
+  async getPlan(date: string): Promise<DailyPlan | null> {
+    await networkDelay()
+    return planStore.getPlan(date)
+  }
+
+  async savePlan(plan: DailyPlan): Promise<DailyPlan> {
+    await networkDelay()
+    return planStore.savePlan(plan)
+  }
+
+  async getPlanHistory(): Promise<DailyPlan[]> {
+    await networkDelay()
+    return planStore.getPlanHistory()
   }
 
   async getReportStats(range: ReportRange): Promise<ReportStats> {

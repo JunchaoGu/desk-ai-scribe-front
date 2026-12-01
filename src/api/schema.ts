@@ -8,7 +8,7 @@
  * - section 或 reflection 结构损坏 → 整个表单报错，错误信息可读（path + message）。
  */
 import { z } from 'zod'
-import type { CheckinForm, FormChangeProposal, Question, SaveResult } from './types'
+import type { CheckinForm, DailyPlan, FormChangeProposal, Question, SaveResult } from './types'
 
 /* ==================== 题目 ==================== */
 
@@ -208,4 +208,36 @@ export function parseSaveResult(raw: unknown): SaveResult {
     throw new Error(`[schema] 保存结果数据校验失败：${formatIssues(parsed.error)}`)
   }
   return parsed.data
+}
+
+/* ==================== 今日规划便签 ==================== */
+
+const dailyPlanSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string(),
+  updatedAt: z.string().min(1),
+})
+
+/** 单张便签：结构损坏抛错（mock/http 共用） */
+export function parseDailyPlan(raw: unknown): DailyPlan {
+  const parsed = dailyPlanSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new Error(`[schema] 今日规划数据校验失败：${formatIssues(parsed.error)}`)
+  }
+  return parsed.data
+}
+
+/**
+ * 历史便签列表：单条损坏时跳过该条，避免一张坏便签拖垮整个历史栏；
+ * 整体不是数组时仍然报错。
+ */
+export function parseDailyPlanList(raw: unknown): DailyPlan[] {
+  const parsed = z.array(z.unknown()).safeParse(raw)
+  if (!parsed.success) {
+    throw new Error(`[schema] 历史便签数据校验失败：${formatIssues(parsed.error)}`)
+  }
+  return parsed.data.flatMap((item) => {
+    const plan = dailyPlanSchema.safeParse(item)
+    return plan.success ? [plan.data] : []
+  })
 }

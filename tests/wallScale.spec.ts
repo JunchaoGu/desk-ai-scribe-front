@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getWallLevel } from '@/utils/wallScale'
+import { getRecordLevel, getWallLevel } from '@/utils/wallScale'
 
 describe('wallScale 颜色分档', () => {
   it('默认阈值分档正确，且未记录(null) 与 0 分区分', () => {
@@ -21,5 +21,14 @@ describe('wallScale 颜色分档', () => {
     expect(getWallLevel(70, thresholds)).toBe(3)
     expect(getWallLevel(85, thresholds)).toBe(4)
     expect(getWallLevel(null, thresholds)).toBe(0)
+  })
+
+  it('评分未接入时按记录项数分档', () => {
+    expect(getRecordLevel(0)).toBe(0)
+    expect(getRecordLevel(1)).toBe(1)
+    expect(getRecordLevel(2)).toBe(2)
+    expect(getRecordLevel(3)).toBe(3)
+    expect(getRecordLevel(4)).toBe(4)
+    expect(getRecordLevel(10)).toBe(4)
   })
 })

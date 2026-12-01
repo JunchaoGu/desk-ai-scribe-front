@@ -10,6 +10,11 @@ export const router = createRouter({
       component: HomeView,
     },
     {
+      path: '/plans',
+      name: 'plans',
+      component: () => import('@/views/PlansView.vue'),
+    },
+    {
       // 教练页：本阶段仅为占位（承接「让教练调整题目」跳转），对话功能后续阶段实现
       path: '/coach',
       name: 'coach',

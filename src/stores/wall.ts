@@ -1,6 +1,7 @@
 /**
  * 打卡墙 store：只封装对 api 的调用与加载/错误状态，不含业务计算。
- * 未记录(null) 与 0 分的区分由 DailyScore（total/维度为 null）承载，界面据此渲染。
+ * 有 DailyScore 时用分数渲染；后端评分尚未接入时 scores 为空，
+ * 由 ContributionWall 按「当天非空答案数」兜底着色（不是官方分）。
  */
 import { ref } from 'vue'
 import { defineStore } from 'pinia'

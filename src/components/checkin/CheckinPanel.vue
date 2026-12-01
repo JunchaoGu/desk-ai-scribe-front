@@ -2,8 +2,8 @@
 /**
  * 今日打卡面板（任务五·二）：由后端下发的 CheckinForm 驱动的动态问卷。
  *
- * - 头部：标题（日期+周几）、补卡标识、日期导航（仅今天与最近 3 天）、
- *   表单版本（vN）与「让教练调整题目」入口；
+ * - 头部：标题（日期+周几）、补卡标识、表单版本（vN）与「让教练调整题目」入口；
+ *   首页只展示今天，不再提供日期前后切换；补卡从打卡墙进入；
  * - 状态行：已答 X/Y（只统计当前可见题目）+ 保存状态文案 + 草稿提示；
  * - 分区渲染可见题目：archived 不渲染、showIf 子题带展开动画、
  *   隐藏子题的答案保留在本地状态（提交时剔除，父题恢复后自动还原）；
@@ -17,12 +17,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { NButton, NInput, useMessage } from 'naive-ui'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wand2 } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, Wand2 } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { AnswerValue, CheckinForm, DailyLog, Question, SaveResult } from '@/api'
 import { useCheckinStore } from '@/stores/checkin'
 import { useHabitsStore } from '@/stores/habits'
-import { addDays, getWeekday, todayStr } from '@/lib/date'
+import { getWeekday, todayStr } from '@/lib/date'
+import { MAKEUP_WINDOW_DAYS } from '@/lib/checkinWindow'
 import { toErrorMessage } from '@/lib/error'
 import { collectVisibleQuestions, useCheckinDraft } from '@/composables/useCheckinDraft'
 import ErrorBlock from '@/components/common/ErrorBlock.vue'
@@ -76,8 +77,6 @@ const habitsStore = useHabitsStore()
 const draft = useCheckinDraft()
 
 const today = todayStr()
-/** 补卡窗口下限：今天与最近 3 天 */
-const minDate = addDays(today, -3)
 const activeDate = ref(props.date ?? today)
 
 const form = ref<CheckinForm | null>(null)
@@ -143,16 +142,6 @@ async function switchDate(date: string): Promise<void> {
   } finally {
     isLoading.value = false
   }
-}
-
-function goPrev(): void {
-  if (isLoading.value || activeDate.value <= minDate) return
-  void switchDate(addDays(activeDate.value, -1))
-}
-
-function goNext(): void {
-  if (isLoading.value || activeDate.value >= today) return
-  void switchDate(addDays(activeDate.value, 1))
 }
 
 function goCoach(): void {
@@ -323,32 +312,13 @@ function onAnswerUpdate(questionId: string, value: AnswerValue | null): void {
         class="flex flex-wrap items-center justify-between gap-3 border-b border-border-1 p-4 pb-3"
       >
         <div class="flex items-center gap-2">
-          <h2 class="text-lg font-semibold text-text-1">今日打卡 · {{ titleDate }}</h2>
-          <span v-if="mode === 'makeup'" class="q-badge q-badge--makeup">补卡</span>
+          <h2 class="text-lg font-semibold text-text-1">
+            {{ activeDate === today ? '今日打卡' : '补卡' }} · {{ titleDate }}
+          </h2>
         </div>
         <div class="flex items-center gap-2">
           <template v-if="!embedded">
-            <NButton
-              quaternary
-              circle
-              size="tiny"
-              :disabled="isLoading || activeDate <= minDate"
-              aria-label="前一天"
-              @click="goPrev"
-            >
-              <template #icon><ChevronLeft :size="16" /></template>
-            </NButton>
-            <NButton
-              quaternary
-              circle
-              size="tiny"
-              :disabled="isLoading || activeDate >= today"
-              aria-label="后一天"
-              @click="goNext"
-            >
-              <template #icon><ChevronRight :size="16" /></template>
-            </NButton>
-            <span class="ml-2 text-xs text-text-3">v{{ form.version }}</span>
+            <span class="text-xs text-text-3">v{{ form.version }}</span>
             <NButton quaternary size="tiny" @click="goCoach">
               <template #icon><Wand2 :size="14" /></template>
               让教练调整题目
@@ -359,7 +329,7 @@ function onAnswerUpdate(questionId: string, value: AnswerValue | null): void {
 
       <!-- readonly 提示 -->
       <div v-if="readonly" class="q-banner-info mx-4 mt-3" role="note">
-        该日期超出最近 3 天补卡范围，仅可查看
+        该日期超出最近 {{ MAKEUP_WINDOW_DAYS }} 天补卡范围，仅可查看
       </div>
 
       <!-- 状态行：已答 X/Y（只统计可见题目）+ 保存状态 + 草稿提示 -->

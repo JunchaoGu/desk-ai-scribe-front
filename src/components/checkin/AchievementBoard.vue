@@ -173,7 +173,7 @@ const cards = computed(() => {
           <p class="hero-sub tabular-nums">
             累计打卡 {{ summary.yearCheckedDays }} 天
             <span class="hero-dot" aria-hidden="true">·</span>
-            今年坚持率 {{ completenessPct ?? '—' }}%
+            近 30 天完整度 {{ completenessPct ?? '—' }}%
           </p>
           <p v-if="slogan" class="hero-slogan">
             <component :is="slogan.icon" :size="14" aria-hidden="true" />
@@ -184,7 +184,7 @@ const cards = computed(() => {
           <ScoreRing :score="displayScore" :size="80" />
           <div class="hero-score-meta">
             <span class="text-xs text-text-3">今日总分</span>
-            <span v-if="displayScore === null" class="text-xs text-text-3">尚未保存</span>
+            <span v-if="displayScore === null" class="text-xs text-text-3">暂无评分</span>
             <span v-else class="text-sm font-semibold tabular-nums text-text-1">{{ displayScore }}</span>
           </div>
         </div>

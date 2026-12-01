@@ -16,6 +16,7 @@ const { status } = useDataStatus()
 
 const NAV = [
   { to: '/', label: '总览' },
+  { to: '/plans', label: '今日规划' },
   { to: '/goals', label: '目标' },
   { to: '/insights', label: '洞察' },
   { to: '/settings', label: '设置' },
@@ -62,17 +63,17 @@ onUnmounted(() => {
   <header
     class="flex h-14 shrink-0 items-center justify-between border-b border-border-1 bg-surface-1 px-4"
   >
-    <div class="flex items-center gap-6">
-      <div class="flex items-baseline gap-2">
+    <div class="flex min-w-0 items-center gap-4 sm:gap-6">
+      <div class="flex shrink-0 items-baseline gap-2">
         <span class="text-lg font-semibold text-text-1">墙记</span>
         <span class="hidden text-xs text-text-3 lg:inline">个人习惯复盘</span>
       </div>
-      <nav class="flex items-center gap-1" aria-label="主导航">
+      <nav class="app-nav flex min-w-0 items-center gap-1 overflow-x-auto" aria-label="主导航">
         <RouterLink
           v-for="item in NAV"
           :key="item.to"
           :to="item.to"
-          class="rounded-md px-2 py-1.5 text-sm text-text-2 transition-colors hover:text-text-1 sm:px-3"
+          class="shrink-0 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-text-2 transition-colors hover:text-text-1 sm:px-3"
           :class="{ 'app-nav-active': route.path === item.to }"
           :aria-current="route.path === item.to ? 'page' : undefined"
         >
@@ -80,9 +81,9 @@ onUnmounted(() => {
         </RouterLink>
       </nav>
     </div>
-    <div class="flex items-center gap-1">
+    <div class="flex shrink-0 items-center gap-1">
       <!-- 数据状态指示：file_locked 红点可点击弹出说明（原生气泡，Esc/点击外部关闭） -->
-      <div class="data-status-wrap relative">
+      <div class="data-status-wrap relative hidden sm:block">
         <button
           type="button"
           class="flex items-center gap-1.5 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-2"
@@ -128,6 +129,14 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.app-nav {
+  scrollbar-width: none;
+}
+
+.app-nav::-webkit-scrollbar {
+  display: none;
+}
+
 .app-nav-active {
   color: var(--text-1);
   background: var(--surface-2);

@@ -39,9 +39,10 @@ src/
     common/             # 统一状态组件：ErrorBlock / EmptyBlock
     wall/               # 打卡墙 ContributionWall（53×7 热力格、键盘导航）
     checkin/            # AchievementBoard / CheckinPanel / DayDrawer / QuestionRenderer / SaveResultModal
+    plans/              # PlansView 的今日便签编辑区 + 历史便签列表（点击回看）
     goals/  insights/  coach/   # 目标页、洞察页（ECharts + InsightPreview）、教练对话页
-  views/                # HomeView / GoalsView / InsightsView / CoachView / SettingsView
-  router/index.ts       # 路由（/goals /insights /coach /settings 懒加载）
+  views/                # HomeView / PlansView / GoalsView / InsightsView / CoachView / SettingsView
+  router/index.ts       # 路由（/plans /goals /insights /coach /settings 懒加载）
   lib/                  # date(dayjs 约定) / error / markdown / echarts / lucideMap / draftCleanup
   styles/               # tokens.css（设计令牌，深浅主题）+ main.css
 tests/                  # vitest 单测
@@ -58,9 +59,39 @@ public/                 # PWA 图标（scripts/gen-pwa-icons.mjs 生成，无第
 - 每个数据视图三态齐全：加载骨架（`.skeleton-pulse` 全局类）/ 错误重试（`ErrorBlock`）/ 空状态（`EmptyBlock`）。
 - 所有交互元素可键盘操作、有 aria 描述；选项组用 `role=radiogroup`/`role=group`。
 
-## 接入真实后端
+## 接入真实后端（当前进度）
 
-在 `src/api/http/index.ts` 实现 `LifelogApi` 的 17 个方法（均为空壳 `notImplemented()`）。返回数据会经 `src/api/schema.ts` 的同一套 zod 校验后才到达组件。
+`src/api/http/index.ts` 已打通打卡核心链路，其余能力暂由 mock 兜底：
+
+| 方法 | 当前数据来源 |
+| --- | --- |
+| `getWall(year)` | `GET /api/checkins?year=YYYY`（MySQL） |
+| `getDay(date)` | `GET /api/checkins/{date}`（MySQL） |
+| `getCheckinForm(date)` | 表单定义仍用 mock；`log` 改为 MySQL |
+| `saveCheckin(date, submission)` | `POST /api/checkins/{date}`（写 MySQL + Excel） |
+| `getTodaySummary()` | `GET /api/checkins` 的 `summary`（MySQL） |
+| `getHabits` / goals / plans / report / chat / proposals | mock 兜底 |
+
+启动联调：
+
+```bash
+# 1) 后端
+cd ../desk-ai-scribe-backend
+docker compose up -d
+./start.sh                     # http://127.0.0.1:8000
+
+# 2) 前端
+cd ../desk-ai-scribe-front
+# .env：VITE_API_MODE=http、VITE_API_BASE=http://127.0.0.1:8000
+npm run dev
+```
+
+当前限制：
+
+- 后端 CORS 仅放行 `localhost` / `127.0.0.1` 的任意端口；用局域网 IP 访问时需要后端同步放开。
+- 评分与表单快照尚未接入：打卡墙按「当天非空答案数」着色（1→1 档 … ≥4→4 档），不是官方分；
+  `getDay` 的 `score` 为 `null`，表单快照用 mock 的 v1/v2 兜底。
+- 休假、目标、洞察、教练、便签仍走 mock；切回 `VITE_API_MODE=mock` 可恢复纯前端演示。
 
 ### 接口清单（LifelogApi）
 
@@ -74,6 +105,7 @@ public/                 # PWA 图标（scripts/gen-pwa-icons.mjs 生成，无第
 | `getTodaySummary()` | 连续天数 / 最长连续 / 今年累计 / 近30天完成 / 周均分 / 完整度 / 今日总分 |
 | `setVacation(date, on)` | 休假开关（不计入断档） |
 | `getGoals(period)` / `saveGoal` / `deleteGoal` | 目标 CRUD + 进度 |
+| `getPlan(date)` / `savePlan` / `getPlanHistory()` | 今日规划便签：读取 / 覆盖保存 / 历史（倒序，含今天） |
 | `getReportStats(range)` | 洞察页图表数据（7d/4w/1m/12w） |
 | `streamChat(sessionDate, text, signal)` | 教练对话流（ChatStreamEvent） |
 | `applyFormChange` / `rejectFormChange` / `revertFormChange` | 改题提案三态动作 |

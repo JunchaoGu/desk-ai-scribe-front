@@ -101,7 +101,7 @@ describe('Mock 数据与 API（契约版）', () => {
     const v1 = await api.getCheckinForm(v1Log!.date)
     expect(v1.form.version).toBe(1)
     expect(hasQuestion(v1.form, QUESTION_IDS.mood)).toBe(false)
-    expect(v1.mode).toBe('readonly') // 远早于最近 3 天补卡窗口
+    expect(v1.mode).toBe('readonly') // 远早于最近 7 天补卡窗口
 
     const v2 = await api.getCheckinForm(v2Log!.date)
     expect(v2.form.version).toBe(2)
@@ -196,10 +196,14 @@ describe('Mock 数据与 API（契约版）', () => {
 
   /* ---------- 8) 补卡窗口 ---------- */
 
-  it('补卡限最近 3 天：更早日期 saveCheckin 报错，getCheckinForm 返回 readonly', async () => {
+  it('补卡限最近 7 天（含今天）：更早日期 saveCheckin 报错，getCheckinForm 返回 readonly', async () => {
     const api = new MockLifelogApi()
     const today = todayStr()
-    const oldDate = addDays(today, -4)
+    const allowedEdge = addDays(today, -6)
+    const allowed = await api.getCheckinForm(allowedEdge)
+    expect(allowed.mode).toBe('makeup')
+
+    const oldDate = addDays(today, -7)
     await expect(
       api.saveCheckin(oldDate, { formVersion: 2, reflection: '', source: 'makeup', answers: {} }),
     ).rejects.toThrow(ApiError)
